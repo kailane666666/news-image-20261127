@@ -1,25 +1,37 @@
-"""Ship the news image: copy entry.png into the output directory."""
+#!/usr/bin/env python3
+"""Place the committed front page where the harness expects it.
 
-from hashlib import sha256
-from os import environ
-from pathlib import Path
+The picture itself is produced by the drawing program that lives outside
+this repository. This entrypoint only copies the committed image into the
+output directory and checks the copy byte for byte, so running it twice
+always yields the same file.
+"""
+
+import hashlib
+import os
+import shutil
 import sys
 
-SOURCE = Path(__file__).resolve().parent / "entry.png"
-TARGET_DIR = Path(environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
-TARGET = TARGET_DIR / "entry.png"
 
-
-def digest(path):
-    h = sha256()
-    with path.open("rb") as f:
-        while block := f.read(1 << 16):
-            h.update(block)
+def _digest(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        h.update(f.read())
     return h.hexdigest()
 
 
-TARGET_DIR.mkdir(parents=True, exist_ok=True)
-TARGET.write_bytes(SOURCE.read_bytes())
-if digest(SOURCE) != digest(TARGET):
-    print("copy failed: output differs from entry.png", file=sys.stderr)
-    sys.exit(1)
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    src = os.path.join(here, "entry.png")
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    os.makedirs(out_dir, exist_ok=True)
+    dst = os.path.join(out_dir, "entry.png")
+    shutil.copyfile(src, dst)
+    if _digest(src) != _digest(dst):
+        print("copy failed: output does not match entry.png", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
